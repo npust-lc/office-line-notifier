@@ -125,7 +125,10 @@ it('教師停用後再啟用，舊邀請不會恢復；解除綁定後舊邀請�
 });
 it('短效授權逾時不會消耗長效邀請，LINE 異常也不會誤綁',async()=>{
  const token=await issue(await teacher()),f=await authorized(token);upstreamFailure=true;expect((await post('binding/confirm',{},f.cookie)).status).toBe(502);expect((await read('SELECT line_user_id FROM teachers')).line_user_id).toBeNull();
- upstreamFailure=false;await db.prepare('UPDATE binding_oauth SET expires_at=0').run();expect((await post('binding/confirm',{},f.cookie)).status).toBe(410);expect((await post('binding/open',{token})).status).toBe(200);expect((await read('SELECT count(*) AS n FROM binding_oauth')).n).toBe(0);
+ upstreamFailure=false;await db.prepare('UPDATE binding_oauth SET expires_at=0').run();
+ expect((await callback(f)).headers.get('location')).toBe(origin+'/bind?result=expired');
+ const expired=await post('binding/confirm',{},f.cookie);expect(expired.status).toBe(410);expect((await expired.json() as any).error).toContain('原邀請連結');
+ expect((await post('binding/open',{token})).status).toBe(200);expect((await read('SELECT count(*) AS n FROM binding_oauth')).n).toBe(0);
 });
 it('邀請猜測受速率限制，過量請求不能建立授權流程',async()=>{
  await db.prepare("INSERT INTO rate_limits VALUES(?,120,?)").bind('binding-web:'+await (await import('../worker/security')).hmacDigest('203.0.113.7',pepper),Math.floor(Date.now()/1000)+600).run();

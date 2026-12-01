@@ -39,7 +39,7 @@ const callbackUrl=(env:Env)=>env.ALLOWED_ORIGIN+'/api/binding/callback';
 async function invitation(env:Env,token:unknown){
  if(typeof token!=='string'||!validToken.test(token))throw new HttpError(410,'邀請無效或已撤銷，請聯絡辦公室');
  const row=await env.DB.prepare(`SELECT i.*,t.active,t.line_user_id,t.name,t.department FROM binding_invitations i JOIN teachers t ON t.id=i.teacher_id WHERE i.token_hash=?`).bind(await sha256(token)).first<any>();
- if(!row||row.revoked_at||!row.active)throw new HttpError(410,'邀請無效或已撤銷，請聯絡辦公室');
+ if(!row||row.revoked_at||!row.active)throw new HttpError(410,'這份邀請已失效，可能已撤銷或換發。請向辦公室索取最新連結。','INVITATION_UNAVAILABLE');
  if(row.used_at||row.line_user_id)throw new HttpError(409,'這份邀請已完成綁定；如需更換 LINE 帳號，請聯絡辦公室');
  return row;
 }
@@ -48,9 +48,10 @@ async function flow(req:Request,env:Env){
  if(!token||!/^[a-f0-9]{64}$/.test(token))throw new HttpError(401,'請重新開啟行政提供的邀請連結');
  const row=await env.DB.prepare(`SELECT o.*,i.teacher_id,i.used_at,i.revoked_at,t.name,t.department,t.active,t.line_user_id AS teacher_line_user_id
   FROM binding_oauth o JOIN binding_invitations i ON i.id=o.invitation_id JOIN teachers t ON t.id=i.teacher_id WHERE o.browser_hash=?`).bind(await sha256(token)).first<any>();
- if(!row||row.expires_at<=unix())throw new HttpError(410,'LINE 驗證已逾時，請從原邀請連結重新開始');
+ if(!row||row.expires_at<=unix())throw new HttpError(410,'LINE 授權已逾時或失效。請重新開啟原邀請連結再試。','INVITATION_SESSION_EXPIRED');
  if(row.completed_at){if(row.active&&!row.revoked_at&&row.teacher_line_user_id===row.line_user_id)return row;throw new HttpError(409,'原綁定已變更，請聯絡辦公室');}
- if(row.revoked_at||!row.active||row.used_at||row.teacher_line_user_id)throw new HttpError(409,'邀請已失效或已完成綁定，請聯絡辦公室確認');
+ if(row.revoked_at||!row.active)throw new HttpError(409,'這份邀請已失效，請向辦公室索取最新連結。','INVITATION_UNAVAILABLE');
+ if(row.used_at||row.teacher_line_user_id)throw new HttpError(409,'這份邀請已完成綁定。如需更換帳號，請聯絡辦公室。','INVITATION_ALREADY_USED');
  return row;
 }
 async function api(url:string,init:RequestInit){
@@ -150,7 +151,7 @@ export async function bindingCallback(req:Request,env:Env){
   const claim=randomToken();
   const claimed=await env.DB.prepare('UPDATE binding_oauth SET claim_token=? WHERE state_hash=? AND claim_token IS NULL AND expires_at>? RETURNING state_hash').bind(claim,current.state_hash,unix()).first();
   if(!claimed)return redirect(env,'invalid');
-  if(url.searchParams.has('error'))return redirect(env,'cancelled');
+  if(url.searchParams.has('error'))return redirect(env,url.searchParams.get('error')==='access_denied'?'cancelled':'failed');
   const code=url.searchParams.get('code');if(!code||code.length>2048)return redirect(env,'invalid');
   const tokens=await api('https://api.line.me/oauth2/v2.1/token',form({grant_type:'authorization_code',code,redirect_uri:callbackUrl(env),client_id:env.LINE_LOGIN_CHANNEL_ID!,client_secret:env.LINE_LOGIN_CHANNEL_SECRET!,code_verifier:current.verifier}));
   if(typeof tokens.access_token!=='string'||tokens.access_token.length>16000||typeof tokens.id_token!=='string'||tokens.id_token.length>16000)throw new HttpError(502,'LINE 授權資料不完整');
@@ -158,5 +159,12 @@ export async function bindingCallback(req:Request,env:Env){
   if(identity.iss!=='https://access.line.me'||identity.aud!==env.LINE_LOGIN_CHANNEL_ID||!Number.isFinite(identity.exp)||identity.exp<=unix()||identity.nonce!==current.nonce||!/^U[a-f0-9]{32}$/.test(identity.sub||''))throw new HttpError(401,'LINE 身分驗證失敗');
   await env.DB.prepare(`UPDATE binding_oauth SET line_user_id=?,access_token_sealed=?,verified_at=?,verifier='',nonce='' WHERE state_hash=? AND claim_token=? AND expires_at>?`).bind(identity.sub,await seal(env,tokens.access_token),iso(),current.state_hash,claim,unix()).run();
   return redirect(env);
- }catch{return redirect(env,'failed');}
+ }catch(error){
+  if(error instanceof HttpError){
+   if(error.code==='INVITATION_SESSION_EXPIRED')return redirect(env,'expired');
+   if(error.code==='INVITATION_UNAVAILABLE')return redirect(env,'unavailable');
+   if(error.code==='INVITATION_ALREADY_USED')return redirect(env,'used');
+  }
+  return redirect(env,'failed');
+ }
 }

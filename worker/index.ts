@@ -114,7 +114,7 @@ export default {
       FROM teachers t LEFT JOIN messages m ON m.rowid=(SELECT max(rowid) FROM messages WHERE teacher_id=t.id)
       LEFT JOIN conversation_views v ON v.teacher_id=t.id AND v.admin_id=? WHERE t.active=1`,
      `SELECT p.teacher_id,p.admin_id,a.display_name,p.expires_at FROM reply_presence p JOIN admins a ON a.id=p.admin_id WHERE a.active=1 AND p.expires_at>?`,
-     'SELECT '+pickupFields+" FROM pickup_items p WHERE p.status='待領取' ORDER BY p.created_at DESC LIMIT 200",
+     'SELECT '+pickupFields+" FROM pickup_items p WHERE p.status='待領取' ORDER BY p.created_at ASC,p.id ASC LIMIT 200",
      `SELECT (SELECT count(*) FROM pickup_items WHERE status='待領取') AS pickup_count,
        (SELECT count(*) FROM handovers WHERE completed_at IS NULL) AS handover_count,
        (SELECT count(*) FROM notifications WHERE send_status IN ('failed','uncertain') AND status!='已完成') AS attention_count,
