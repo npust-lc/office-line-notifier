@@ -1,4 +1,4 @@
-import type {Data,Notice} from './api';
+import type {Data,Notice,Teacher} from './api';
 export {kindLabel} from './notice';
 import {isPickup} from './notice';
 export function noticeStatus(n:Pick<Notice,'kind'|'status'|'pickup_name'>&Partial<Pick<Notice,'send_status'>>){
@@ -14,6 +14,35 @@ export function failureText(code?:string|null){
  if(code==='line_http_400')return 'LINE 無法處理這則訊息，請通知管理員檢查教師綁定及內容。';
  if(code==='network_or_timeout'||code==='worker_interrupted'||/^line_http_5/.test(code||''))return '發送結果尚未確認，請先查詢紀錄，避免重複發送。';
  return '訊息未能送出，內容已保留，請通知管理員協助。';
+}
+
+export function noticeReview(notice: Notice, teacher?: Teacher): {
+ message: string;
+ action: 'teacher'|'settings'|'detail'|null;
+} | null {
+ if (notice.send_status === 'uncertain') {
+  return {
+   message: '這筆訊息可能已送出。請核對這筆通知的內容與原對話，避免重複發送。',
+   action: 'detail',
+  };
+ }
+ if (notice.send_status !== 'failed') return null;
+
+ const code = notice.error_code;
+ if (code === 'line_http_401' || code === 'line_http_403' || code === 'line_http_429') {
+  return {message: failureText(code), action: 'settings'};
+ }
+ if (code === 'item_closed') return {message: failureText(code), action: null};
+ if (teacher && !teacher.active) {
+  return {message: '這位教師目前已停用。請到教師名單確認狀態。', action: 'teacher'};
+ }
+ if (teacher && !teacher.bound_at) {
+  return {message: '這位教師尚未綁定。請到教師名單確認綁定狀態。', action: 'teacher'};
+ }
+ if (code === 'binding_changed' || code === 'line_http_400') {
+  return {message: failureText(code), action: 'teacher'};
+ }
+ return {message: failureText(code), action: null};
 }
 export function inboxFor(data:Data,id:string){
  const supplied=data.inbox?.find(i=>i.teacher_id===id);if(supplied)return supplied;

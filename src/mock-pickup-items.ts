@@ -19,7 +19,8 @@ export function syncMockPickups(data:Data) {
 }
 export function mockPickupItems(action:string,p:any,data:Demo,actor:string){
  if(action==='pickup_items_query'){
-  const filtered=(data.pickup_items||[]).filter(item=>(p.status==='全部'||item.status===(p.status||'待領取'))&&(!p.teacher_id||item.teacher_id===p.teacher_id)&&(item.content+(item.pickup_name||'')+(data.teachers.find(t=>t.id===item.teacher_id)?.name||'')).toLowerCase().includes((p.query||'').toLowerCase())).sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  const order=p.sort==='oldest'&&(p.status??'待領取')==='待領取'?1:-1;
+  const filtered=(data.pickup_items||[]).filter(item=>(p.status==='全部'||item.status===(p.status||'待領取'))&&(!p.teacher_id||item.teacher_id===p.teacher_id)&&(item.content+(item.pickup_name||'')+(data.teachers.find(t=>t.id===item.teacher_id)?.name||'')).toLowerCase().includes((p.query||'').toLowerCase())).sort((a,b)=>order*(a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id)));
   const pages=Math.max(1,Math.ceil(filtered.length/10)),page=Math.min(p.page||1,pages);return {items:filtered.slice((page-1)*10,page*10),total:filtered.length,pages,page};
  }
  if(!['pickup_register','pickup_cancel','pickup_items_complete','pickup_items_undo'].includes(action))return undefined;

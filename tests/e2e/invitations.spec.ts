@@ -15,6 +15,7 @@ test('邀請管理可重複複製、撤銷與輪替；備用碼預設收起，�
 test('教師預覽不啟動辦公室登入或輪詢，手機可確認姓名再完成',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});const requests:string[]=[];page.on('request',r=>requests.push(r.url()));
  await page.goto('/bind#demo-preview');await expect(page.getByRole('heading',{name:'連結辦公室通知'})).toBeVisible();expect(await page.evaluate(()=>location.hash)).toBe('');
+ await expect(page.getByText('已加好友可直接繼續。', {exact:false})).toBeVisible();
  await expect(page.getByRole('button',{name:'值班工作台',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'使用 LINE 繼續'}).click();await expect(page.getByRole('heading',{name:'確認教師身分'})).toBeVisible();await expect(page.locator('.invitation-identity')).toContainText('示範教師乙');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('teacher-confirm-mobile.png'),fullPage:true});

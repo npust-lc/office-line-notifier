@@ -139,3 +139,11 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #d4
 .conversation-handover-list .outline{font-size:12px;padding:7px 10px}
 @media(max-width:700px){.conversation-action-bar{gap:2px;padding:6px 7px}.conversation-action-bar>button{gap:4px;padding:6px;font-size:12px}.conversation-action-bar .count{font-size:11px}.conversation-tools{width:calc(100% - 22px)}.conversation .chat-heading>.conversation-status-controls{flex-basis:auto;padding:0;margin-left:auto;gap:3px}.conversation-status-controls button{font-size:11px;min-height:32px;padding:6px 7px}.conversation-status-controls button>svg{width:12px;height:12px}}
 .conversation-tools .chat-pickup-list article>div>.outline,.conversation-tools .chat-pickup-list article>div>.text-button{margin:0 7px 7px 0}
+.pickup-row .pickup-age{display:inline-flex;margin-top:6px}
+.pickup-age{white-space:nowrap}
+.pickup-history-title .pickup-age{margin-left:0}
+.pickup-history-title b{overflow-wrap:anywhere}
+.notice-review{margin-top:6px}
+.notice-review .text-button{padding:4px 0}
+.notice-detail-time{margin:10px 0}
+.notice-detail-time + .notice-review{padding:12px 14px;margin-bottom:14px;background:#faf3dd;border-radius:10px}

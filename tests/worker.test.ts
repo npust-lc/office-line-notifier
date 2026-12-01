@@ -640,6 +640,11 @@ describe('確認後的辦公室操作流程',()=>{
   const tid=await teacher(),at=now();await db.batch(Array.from({length:510},(_,i)=>db.prepare("INSERT INTO pickup_items(id,teacher_id,kind,content,created_by,created_at) VALUES(?,?,'mail','大量虛構物品','test-admin',?)").bind('item-'+String(i).padStart(4,'0'),tid,at)));
   const data:any=await(await request('/data')).json();expect(data.pickup_items).toHaveLength(200);expect(data.summary.pickup_count).toBe(510);
   const page:any=await(await cmd('pickup_items_query',{page:51,status:'全部'},staffCookie,staffCsrf)).json();expect(page.total).toBe(510);expect(page.items).toHaveLength(10);
+  await db.prepare("UPDATE pickup_items SET created_at='2020-01-01T00:00:00.000Z' WHERE id='item-0509'").run();
+  const dashboard:any=await(await request('/data')).json();expect(dashboard.pickup_items[0].id).toBe('item-0509');
+  const oldest:any=await(await cmd('pickup_items_query',{page:1,status:'待領取',sort:'oldest'},staffCookie,staffCsrf)).json();expect(oldest.items[0].id).toBe('item-0509');
+  const recent:any=await(await cmd('pickup_items_query',{page:1,status:'待領取',sort:'recent'},staffCookie,staffCsrf)).json();expect(recent.items[0].id).toBe('item-0508');
+  expect((await cmd('pickup_items_query',{sort:'invalid'},staffCookie,staffCsrf)).status).toBe(400);
   const boundary=new Date(new Date(Date.now()+8*3600000).toISOString().slice(0,10)+'T00:00:00+08:00').getTime();
   await db.prepare("UPDATE pickup_items SET status='已完成',completed_at=? WHERE id='item-0000'").bind(new Date(boundary-1).toISOString()).run();
   await db.prepare("UPDATE pickup_items SET status='已完成',completed_at=? WHERE id='item-0001'").bind(new Date(boundary+1).toISOString()).run();

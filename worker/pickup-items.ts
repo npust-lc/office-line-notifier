@@ -11,7 +11,8 @@ export const pickupFields = `1 AS is_item,0 AS important,p.id,p.teacher_id,p.kin
 export async function pickupItemQuery(env:Env, actor:Actor, p:any) {
  await limit(env, 'pickup-query:'+actor.id, 90, 60);
  const page=p.page??1, status=p.status??'待領取', teacher=p.teacher_id?id(p.teacher_id):null;
- if(!Number.isInteger(page)||page<1||page>9999999||!['待領取','已完成','已取消','全部'].includes(status))throw new HttpError(400,'物品查詢格式錯誤');
+ const sort=p.sort??'recent';
+ if(!Number.isInteger(page)||page<1||page>9999999||!['待領取','已完成','已取消','全部'].includes(status)||!['recent','oldest'].includes(sort))throw new HttpError(400,'物品查詢格式錯誤');
  const query=text(p.query??'','搜尋內容',200,0);
  const where=["instr(lower(t.name||' '||p.content||' '||coalesce(p.pickup_name,'')),lower(?))>0"];
  const args:any[]=[query];
@@ -20,7 +21,8 @@ export async function pickupItemQuery(env:Env, actor:Actor, p:any) {
  const source=' FROM pickup_items p JOIN teachers t ON t.id=p.teacher_id WHERE '+where.join(' AND ');
  const total=(await env.DB.prepare('SELECT count(*) AS n'+source).bind(...args).first<{n:number}>())!.n;
  const pages=Math.max(1,Math.ceil(total/10)), current=Math.min(page,pages);
- const items=await rows(env.DB.prepare('SELECT '+pickupFields+source+' ORDER BY p.created_at DESC,p.id DESC LIMIT 10 OFFSET ?').bind(...args,(current-1)*10));
+ const order=sort==='oldest'&&status==='待領取'?'p.created_at ASC,p.id ASC':'p.created_at DESC,p.id DESC';
+ const items=await rows(env.DB.prepare('SELECT '+pickupFields+source+' ORDER BY '+order+' LIMIT 10 OFFSET ?').bind(...args,(current-1)*10));
  return {items,total,pages,page:current};
 }
 
