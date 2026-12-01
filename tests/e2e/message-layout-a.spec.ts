@@ -16,3 +16,41 @@ test('對話交接只列選定教師待辦，完成仍要求姓名並保留紀�
 test('手機 A 版顯示工具文字，抽屜可關閉，回覆框與送出按鈕可見',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});await chat(page);await expect(page.locator('.conversation-action-bar')).toContainText('領件');await expect(page.locator('.conversation-action-bar')).toContainText('交接');await expect(page.locator('.conversation-action-bar')).toContainText('備註');await expect(page.getByRole('button',{name:'從對話新增交接'})).toBeVisible();await openPickups(page);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.getByRole('button',{name:'關閉輔助面板'}).click();const send=await page.getByRole('button',{name:'送出',exact:true}).boundingBox();expect(send!.y+send!.height).toBeLessThanOrEqual(844);await expect(page.getByLabel('回覆老師',{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('layout-a-chat-mobile.png'),animations:'disabled'});
 });
+
+test('工讀生可從教師名單開啟 LINE 對話，接班時可依教師姓名找到內部交接', async ({page}, info) => {
+ await page.goto('/');
+ await page.getByRole('button',{name:'切換為工讀生'}).click();
+ await page.getByRole('button',{name:'教師名單',exact:true}).click();
+ await expect(page.getByRole('button',{name:'開啟示範教師乙的對話'})).toHaveCount(0);
+ await page.getByRole('button',{name:'開啟示範教師丙的對話'}).press('Enter');
+ await expect(page.locator('.chat-heading')).toContainText('示範教師丙');
+ await expect(page.getByText('LINE 回覆',{exact:true})).toBeVisible();
+
+ await page.getByRole('button',{name:'待回覆',exact:true}).and(page.locator('.chat-tabs button')).click();
+ await page.getByLabel('搜尋教師對話').fill('示範教師丙');
+ await page.getByRole('button',{name:'改查全部對話',exact:true}).click();
+ await expect(page.locator('.chat-teacher')).toHaveCount(1);
+ await expect(page.locator('.chat-teacher')).toHaveAttribute('aria-current','true');
+
+ const sentBefore = await page.getByText('日後請先查閱申請資料。',{exact:true}).count();
+ await page.getByRole('button',{name:'從對話新增交接'}).click();
+ await page.getByLabel('交接人',{exact:true}).fill('示範值班人員');
+ await page.getByLabel('交接內容',{exact:true}).fill('日後請先查閱申請資料。');
+ await page.getByRole('button',{name:'儲存交接',exact:true}).click();
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(page.getByText('日後請先查閱申請資料。',{exact:true})).toHaveCount(sentBefore);
+ await page.getByRole('button',{name:'待交接事項 1 筆'}).click();
+ await expect(page.getByRole('region',{name:'交接事項面板'})).toContainText('辦公室內部');
+ await page.screenshot({path:info.outputPath('staff-conversation-handover.png'),animations:'disabled'});
+
+ await page.getByRole('button',{name:'值班工作台',exact:true}).click();
+ const handovers = page.getByRole('region',{name:/^交接事項/});
+ const search = handovers.getByLabel('搜尋待交接事項');
+ await search.fill('示範教師乙');
+ await expect(handovers).toContainText('找不到符合條件的交接事項');
+ await handovers.getByRole('button',{name:'清除交接搜尋'}).click();
+ await expect(search).toHaveValue('');
+ await search.fill('示範教師丙');
+ await expect(handovers.locator('.handover-row')).toContainText('日後請先查閱申請資料。');
+ await page.screenshot({path:info.outputPath('staff-duty-worktable.png'),animations:'disabled'});
+});
